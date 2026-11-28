@@ -11,14 +11,12 @@ Ellington,20,6,26,76.9
 Norwalk,17,5,22,77.3
 Stafford,39,11,50,78.0
 West Hartford,15,4,19,78.9
-Ledyard,27,7,34,79.4
 Avon,16,4,20,80.0
 East Granby,13,3,16,81.2
 East Haven,9,2,11,81.8
 Winchester,23,5,28,82.1
 Salisbury,45,9,54,83.3
 Mansfield,30,6,36,83.3
-Norwich,20,4,24,83.3
 Marlborough,15,3,18,83.3
 Lisbon,10,2,12,83.3
 Ashford,26,5,31,83.9
@@ -40,6 +38,7 @@ North Stonington,40,6,46,87.0
 Barkhamsted,27,4,31,87.1
 Guilford,35,5,40,87.5
 Coventry,28,4,32,87.5
+Norwich,21,3,24,87.5
 Sterling,21,3,24,87.5
 Bethlehem,14,2,16,87.5
 Wolcott,14,2,16,87.5
@@ -56,6 +55,7 @@ Warren,18,2,20,90.0
 Easton,19,2,21,90.5
 Old Lyme,19,2,21,90.5
 Sprague,10,1,11,90.9
+Ledyard,31,3,34,91.2
 Bristol,21,2,23,91.3
 Farmington,21,2,23,91.3
 Sherman,21,2,23,91.3
@@ -69,7 +69,6 @@ Chester,13,1,14,92.9
 Hebron,27,2,29,93.1
 Tolland,27,2,29,93.1
 Brookfield,14,1,15,93.3
-Westbrook,14,1,15,93.3
 Torrington,30,2,32,93.8
 Chaplin,15,1,16,93.8
 East Hartford,15,1,16,93.8
@@ -102,7 +101,6 @@ Plainfield,33,1,34,97.1
 Stamford,33,1,34,97.1
 Stonington,35,1,36,97.2
 Glastonbury,38,1,39,97.4
-Newtown,43,1,44,97.7
 Woodstock,45,1,46,97.8
 New Milford,48,1,49,98.0
 Ansonia,5,0,5,100.0
@@ -139,6 +137,7 @@ New Britain,10,0,10,100.0
 New Fairfield,21,0,21,100.0
 New Haven,18,0,18,100.0
 New London,4,0,4,100.0
+Newtown,44,0,44,100.0
 North Branford,18,0,18,100.0
 North Canaan,16,0,16,100.0
 North Haven,18,0,18,100.0
@@ -163,6 +162,7 @@ Waterbury,22,0,22,100.0
 Waterford,30,0,30,100.0
 Watertown,24,0,24,100.0
 West Haven,12,0,12,100.0
+Westbrook,15,0,15,100.0
 Weston,17,0,17,100.0
 Westport,19,0,19,100.0
 Wethersfield,9,0,9,100.0
