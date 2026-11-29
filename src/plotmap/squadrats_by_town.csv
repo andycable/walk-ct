@@ -20,7 +20,6 @@ Mansfield,30,6,36,83.3
 Marlborough,15,3,18,83.3
 Lisbon,10,2,12,83.3
 Ashford,26,5,31,83.9
-Canaan,21,4,25,84.0
 Sharon,43,8,51,84.3
 Hartford,11,2,13,84.6
 Danbury,29,5,34,85.3
@@ -41,7 +40,6 @@ Coventry,28,4,32,87.5
 Norwich,21,3,24,87.5
 Sterling,21,3,24,87.5
 Bethlehem,14,2,16,87.5
-Wolcott,14,2,16,87.5
 Hartland,29,4,33,87.9
 Colchester,37,5,42,88.1
 New Hartford,23,3,26,88.5
@@ -61,6 +59,7 @@ Farmington,21,2,23,91.3
 Sherman,21,2,23,91.3
 Litchfield,43,4,47,91.5
 Andover,11,1,12,91.7
+Canaan,23,2,25,92.0
 Harwinton,24,2,26,92.3
 Darien,12,1,13,92.3
 Simsbury,25,2,27,92.6
@@ -167,4 +166,5 @@ Weston,17,0,17,100.0
 Westport,19,0,19,100.0
 Wethersfield,9,0,9,100.0
 Windham,23,0,23,100.0
+Wolcott,16,0,16,100.0
 Woodbridge,14,0,14,100.0
