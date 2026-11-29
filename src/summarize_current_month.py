@@ -343,34 +343,38 @@ def main():
         if not points:
             print(f"  {year}-{month:02d}: no activities found, nothing written")
             continue
+        write_month(points, year, month)
 
-        df = pd.DataFrame(points)
 
-        df = df.astype({
-            "activity_id": "Int64",
-            "source": "string",
-            "activity_name": "string",
-            "activity_type": "string",
-            "activity_date": "object",
-            "lat": "float64",
-            "lon": "float64",
-            "elevation": "float32",
-            "point_timestamp": "string",
-            "heart_rate": "Int16",
-            "cadence": "Int16",
-            "temperature": "float32",
-            "speed": "float32",
-            "distance_m": "float32",
-        })
+def write_month(points: List[Dict], year: int, month: int) -> None:
+    """Write one month's trackpoints to its activities parquet."""
+    df = pd.DataFrame(points)
 
-        df["point_timestamp"] = df["point_timestamp"].apply(
-            lambda x: str(x) if pd.notna(x) else None
-        )
+    df = df.astype({
+        "activity_id": "Int64",
+        "source": "string",
+        "activity_name": "string",
+        "activity_type": "string",
+        "activity_date": "object",
+        "lat": "float64",
+        "lon": "float64",
+        "elevation": "float32",
+        "point_timestamp": "string",
+        "heart_rate": "Int16",
+        "cadence": "Int16",
+        "temperature": "float32",
+        "speed": "float32",
+        "distance_m": "float32",
+    })
 
-        out = output_path(year, month)
-        df.to_parquet(out, compression="snappy", index=False)
-        print(f"  {year}-{month:02d}: {len(df):,} trackpoints, "
-              f"{df['activity_id'].nunique()} activities -> {out.name}")
+    df["point_timestamp"] = df["point_timestamp"].apply(
+        lambda x: str(x) if pd.notna(x) else None
+    )
+
+    out = output_path(year, month)
+    df.to_parquet(out, compression="snappy", index=False)
+    print(f"  {year}-{month:02d}: {len(df):,} trackpoints, "
+          f"{df['activity_id'].nunique()} activities -> {out.name}")
 
 
 if __name__ == "__main__":
