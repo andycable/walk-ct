@@ -30,7 +30,7 @@ Outputs:
   Gerrymander_Stats.csv           - every pocket, all metrics, all five ranks
   Gerrymander_Metrics_Map.png     - one CT map, each pocket in one color
   Gerrymander_Metrics_Panels.png  - one panel per metric except area, each
-                                    with its true top 10 named by town
+                                    with its true top 6 named by town
 """
 
 import csv
@@ -64,10 +64,10 @@ STATS_CSV = "Gerrymander_Stats.csv"
 MAP_PNG = "Gerrymander_Metrics_Map.png"
 PANELS_PNG = "Gerrymander_Metrics_Panels.png"
 
-TOP_K = 10                   # how many to highlight per metric
+TOP_K = 6                    # how many to highlight per metric
 
 # Metric -> color. Order is also the priority order used on the single map:
-# a pocket that ranks top 10 in several categories takes the first one here.
+# a pocket that ranks top 6 in several categories takes the first one here.
 METRICS = [
     ("area",      "Area",      "sq mi", np.array([220,  30,  30])),
     ("perimeter", "Perimeter", "mi",    np.array([30,  170,  60])),
@@ -371,7 +371,7 @@ def print_top_tables(regions):
     for key, title, unit, _ in METRICS:
         top = sorted(regions, key=lambda r: r[key], reverse=True)[:TOP_K]
         print(f"\nTop {TOP_K} by {title.lower()} ({unit}):")
-        print(f"  {'#':>2}  {'gid':>6}  {title:>10}  {'town':<20} {'also top10 in'}")
+        print(f"  {'#':>2}  {'gid':>6}  {title:>10}  {'town':<20} {'also top' + str(TOP_K) + ' in'}")
         for rank, r in enumerate(top, start=1):
             also = ", ".join(
                 other_title.lower()
@@ -436,7 +436,7 @@ def plot_single_map(labeled, regions, present_grid, extent, aspect):
     legend_items.append(Line2D([0], [0], color="black", linewidth=1.4,
                                label="Longest diagonal (mi)"))
     ax.legend(handles=legend_items, loc="lower right", fontsize=9,
-              framealpha=0.95, title="Top 10 by metric")
+              framealpha=0.95, title=f"Top {TOP_K} by metric")
 
     total = sum(len(v) for v in by_category.values())
     ax.set_xlabel("Longitude")
