@@ -3,6 +3,7 @@ python src\summarize_current_month.py
 python src\generate_4decimal_files.py
 pushd src\plotmap
 python heatmap.py
+python heatmap.py --metric
 python towns_heatmap.py --current-month
 REM Rebuild the distance-from-walked grid before the gerrymander map;
 REM gerrymander_metrics.py reads Distance_3_ct.csv and will otherwise

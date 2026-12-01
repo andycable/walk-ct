@@ -32,41 +32,52 @@ OUTSIDE = (242, 242, 242)                     # not in Connecticut
 
 EDGES = [upper for upper, _, _ in BANDS[:-1]]
 
+# The same idea in 500 m steps, for heatmap.py --metric. Distances are still
+# miles everywhere, so the edges are metres converted to miles.
+METERS_PER_MILE = 1609.344
+METRIC_BANDS = [
+    (500 / METERS_PER_MILE, (173, 217, 255), "0–500 m"),
+    (1000 / METERS_PER_MILE, (0, 128, 255), "500–1000 m"),
+    (1500 / METERS_PER_MILE, (255, 255, 0), "1000–1500 m"),
+    (float("inf"), (255, 0, 0), ">1500 m"),
+]
+METRIC_WALKED = ((255, 255, 255), "Walked (0 m)")
+
 
 def rgb01(rgb):
     """8-bit RGB to the 0-1 floats matplotlib wants."""
     return tuple(c / 255.0 for c in rgb)
 
 
-def band_index(distance):
-    """Band number per cell: 0 walked, 1..7 by distance. NaN lands in band 7.
+def band_index(distance, bands=BANDS):
+    """Band number per cell: 0 walked, 1..N by distance. NaN lands in band N.
 
     Vectorised, so callers do not walk a million-cell grid in a Python loop.
     """
     distance = np.asarray(distance, dtype=float)
-    index = np.digitize(distance, EDGES) + 1
+    index = np.digitize(distance, [upper for upper, _, _ in bands[:-1]]) + 1
     index[distance == 0] = 0
     return index
 
 
-def rgb_grid(distance, outside=OUTSIDE):
+def rgb_grid(distance, outside=OUTSIDE, bands=BANDS):
     """Colour a distance grid, returning float RGB. NaN cells get `outside`."""
     distance = np.asarray(distance, dtype=float)
     colours = np.array(
-        [WALKED[0]] + [rgb for _, rgb, _ in BANDS], dtype=float
+        [WALKED[0]] + [rgb for _, rgb, _ in bands], dtype=float
     ) / 255.0
 
-    out = colours[np.clip(band_index(np.nan_to_num(distance, nan=0.0)), 0, len(colours) - 1)]
+    out = colours[np.clip(band_index(np.nan_to_num(distance, nan=0.0), bands), 0, len(colours) - 1)]
     out[np.isnan(distance)] = np.array(outside, dtype=float) / 255.0
     return out
 
 
-def legend_patches(include_walked=True):
+def legend_patches(include_walked=True, bands=BANDS, walked=WALKED):
     """matplotlib Patch handles for the bands, in order."""
     from matplotlib.patches import Patch
 
-    entries = ([WALKED] if include_walked else []) + [
-        (rgb, label) for _, rgb, label in BANDS
+    entries = ([walked] if include_walked else []) + [
+        (rgb, label) for _, rgb, label in bands
     ]
     return [
         Patch(facecolor=list(rgb01(rgb)), edgecolor="black", label=label)

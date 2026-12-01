@@ -277,7 +277,7 @@ def grid_cells_to_miles(distance_miles):
     return distance_miles
 
 
-def find_towns_with_largest_holes(distance_grid, ct_bbox=CT_BBOX):
+def find_towns_with_largest_holes(distance_grid, ct_bbox=CT_BBOX, min_hole_miles=1.0):
     """Find towns with largest maximum distances (biggest unwalked holes)."""
     if not Path("ct_towns.geojson").exists():
         print("Note: ct_towns.geojson not found. Skipping town analysis.")
@@ -339,7 +339,7 @@ def find_towns_with_largest_holes(distance_grid, ct_bbox=CT_BBOX):
     for i, (town, max_dist_cells, hole_lat, hole_lon) in enumerate(town_holes[:125], 1):
         max_dist_miles = grid_cells_to_miles(max_dist_cells)
         print(f"{town:30} | {max_dist_miles:>20.2f}")
-        if max_dist_miles > 1.0:
+        if max_dist_miles > min_hole_miles:
             top_125_towns.append(town)
             hole_centers.append((hole_lat, hole_lon, max_dist_cells))
 
@@ -520,16 +520,21 @@ def get_town_boundary_lines(town_names):
     return boundary_lines
 
 
-def render_heatmap(distance_grid, extent, walked_lines=None, unwalked_lines=None, highlight_towns=None, hole_centers=None, top_10_areas=None, labeled_grid=None, squadrat_tiles=None):
-    """Render distance grid as heatmap with optional town boundaries and hole centers."""
+def render_heatmap(distance_grid, extent, walked_lines=None, unwalked_lines=None, highlight_towns=None, hole_centers=None, top_10_areas=None, labeled_grid=None, squadrat_tiles=None, metric=False):
+    """Render distance grid as heatmap with optional town boundaries and hole centers.
+
+    metric=True draws the 500 m bands, labels holes in metres and writes
+    heatmap_metric.png instead of heatmap.png.
+    """
     fig, ax = plt.subplots(figsize=(15, 12))
 
     # Flip vertically so north is up (matches find_largest_unwalked.py pattern)
     distance_grid_flipped = distance_grid[::-1]
 
-    # Quarter-mile bands, from coverage_bands so this and the per-town maps and
-    # the interactive overlay cannot drift apart.
-    rgb_grid = coverage_bands.rgb_grid(distance_grid)
+    # Quarter-mile (or 500 m) bands, from coverage_bands so this and the
+    # per-town maps and the interactive overlay cannot drift apart.
+    bands = coverage_bands.METRIC_BANDS if metric else coverage_bands.BANDS
+    rgb_grid = coverage_bands.rgb_grid(distance_grid, bands=bands)
 
     # Paint the top unwalked areas over the bands, at the bottom of the draw
     # order, so the circles and labels added later still show on top.
@@ -569,10 +574,12 @@ def render_heatmap(distance_grid, extent, walked_lines=None, unwalked_lines=None
             lats = [c[1] for c in coords]
             ax.plot(lons, lats, color='red', linewidth=0.5, alpha=0.9, label='Top holes' if coords == highlight_lines[0] else '')
 
-    # Mark centers of largest holes with black dots and circles (only for holes > 1.0 miles)
+    # Mark centers of largest holes with black dots and circles (only for holes
+    # > 1.0 miles, or > 1500 m on the metric map)
+    min_hole_miles = 1500 / coverage_bands.METERS_PER_MILE if metric else 1.0
     if hole_centers:
         for hole_lat, hole_lon, max_dist_miles in hole_centers:
-            if max_dist_miles <= 1.0:
+            if max_dist_miles <= min_hole_miles:
                 continue
             # Convert distance in miles to degrees for each direction separately
             # Account for different mile-per-degree conversions
@@ -585,7 +592,9 @@ def render_heatmap(distance_grid, extent, walked_lines=None, unwalked_lines=None
             # Draw small dot at center
             ax.plot(hole_lon, hole_lat, 'ko', markersize=1, markerfacecolor='black', markeredgecolor='black', zorder=11)
             # Add distance text inside the circle with transparent background
-            ax.text(hole_lon, hole_lat, f'{max_dist_miles:.2f}', fontsize=6,
+            label = (f'{max_dist_miles * coverage_bands.METERS_PER_MILE:.0f}' if metric
+                     else f'{max_dist_miles:.2f}')
+            ax.text(hole_lon, hole_lat, label, fontsize=6,
                     color='black', weight='bold', ha='center', va='center',
                     bbox=dict(boxstyle='round,pad=0.3', facecolor='white', alpha=0.0, edgecolor='none'),
                     zorder=12)
@@ -626,7 +635,11 @@ def render_heatmap(distance_grid, extent, walked_lines=None, unwalked_lines=None
     add_town_labels(ax, highlight_towns)
 
     # Create custom legend for distance bands
-    legend_elements = coverage_bands.legend_patches()
+    if metric:
+        legend_elements = coverage_bands.legend_patches(
+            bands=coverage_bands.METRIC_BANDS, walked=coverage_bands.METRIC_WALKED)
+    else:
+        legend_elements = coverage_bands.legend_patches()
     if squadrat_tiles:
         legend_elements.append(squadrats.legend_patch())
         legend_elements.append(squadrats.cluster_legend_patch())
@@ -636,11 +649,12 @@ def render_heatmap(distance_grid, extent, walked_lines=None, unwalked_lines=None
 
     ax.set_xlabel('Longitude')
     ax.set_ylabel('Latitude')
-    ax.set_title('Andy Walks Connecticut - Coverage Heatmap')
+    ax.set_title('Andy Walks Connecticut - Coverage Heatmap' + (' (metres)' if metric else ''))
 
+    output_png = "heatmap_metric.png" if metric else OUTPUT_PNG
     plt.tight_layout()
-    plt.savefig(OUTPUT_PNG, dpi=150, bbox_inches='tight')
-    print(f"Saved {OUTPUT_PNG}")
+    plt.savefig(output_png, dpi=150, bbox_inches='tight')
+    print(f"Saved {output_png}")
 
 
 def main():
@@ -658,6 +672,11 @@ def main():
         "--no-squadrats",
         action="store_true",
         help="Do not overlay earned squadrats (z14) tile outlines.",
+    )
+    parser.add_argument(
+        "--metric",
+        action="store_true",
+        help="Draw 500 m bands and write heatmap_metric.png instead of heatmap.png.",
     )
     args = parser.parse_args()
 
@@ -692,13 +711,15 @@ def main():
     top_10_areas, labeled_grid = find_largest_unwalked_areas(distance_grid)
 
     # Find towns with largest holes
-    top_towns, hole_centers = find_towns_with_largest_holes(distance_grid)
+    top_towns, hole_centers = find_towns_with_largest_holes(
+        distance_grid,
+        min_hole_miles=1500 / coverage_bands.METERS_PER_MILE if args.metric else 1.0)
 
     # Load town boundaries (optional)
     walked_lines, unwalked_lines = get_town_boundaries()
 
     # Render with highlighted top towns, black dots at hole centers, and top 10 unwalked areas
-    render_heatmap(distance_grid, extent, walked_lines, unwalked_lines, top_towns, hole_centers, top_10_areas, labeled_grid, squadrat_tiles)
+    render_heatmap(distance_grid, extent, walked_lines, unwalked_lines, top_towns, hole_centers, top_10_areas, labeled_grid, squadrat_tiles, metric=args.metric)
 
     print("Done!")
 
