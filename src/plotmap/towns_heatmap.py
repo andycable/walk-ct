@@ -3,7 +3,8 @@ Generate individual heatmaps for each of Connecticut's 169 towns.
 
 For each town, creates a distance-based heatmap showing walked coverage
 (white=walked, green<1mi, orange 1-1.8mi, red>1.8mi) cropped to the town boundary.
-Saves as towns/{Town_Name}_heatmap.png.
+Saves as towns/{Town_Name}_heatmap.png, or with --metric (500 m bands)
+towns/{Town_Name}_heatmap_metric.png.
 """
 
 import argparse
@@ -133,7 +134,7 @@ def towns_with_new_activity(month_coords, towns_geojson):
     return changed
 
 
-def build_distance_grid(walked_coords, ct_boundary):
+def build_distance_grid(walked_coords, ct_boundary, metric=False):
     """
     Build a grid where each cell contains Euclidean distance to nearest walk.
     Uses 3:4 latitude:longitude ratio for square-ish cells.
@@ -162,7 +163,11 @@ def build_distance_grid(walked_coords, ct_boundary):
     sampling = [LAT_STEP * MILES_PER_DEGREE_LAT, LON_STEP * MILES_PER_DEGREE_LON]
     distance_grid = ndimage.distance_transform_edt(~walked_mask, sampling=sampling).astype(float)
 
-    print(f"Distance range: {distance_grid.min():.2f} to {distance_grid.max():.2f} miles")
+    if metric:
+        print(f"Distance range: {distance_grid.min() * coverage_bands.METERS_PER_MILE:.0f} "
+              f"to {distance_grid.max() * coverage_bands.METERS_PER_MILE:.0f} m")
+    else:
+        print(f"Distance range: {distance_grid.min():.2f} to {distance_grid.max():.2f} miles")
 
     # Mask to CT boundary
     lats = np.arange(rows) * LAT_STEP + lat_min
@@ -242,15 +247,16 @@ def get_town_boundary_lines(town_names):
     return boundary_lines
 
 
-def render_town_heatmap(town_grid, extent, town_geom, town_name, output_path, streets=None, squadrat_tiles=None):
-    """Render a single town's heatmap with quarter-mile color bands and street overlay."""
+def render_town_heatmap(town_grid, extent, town_geom, town_name, output_path, streets=None, squadrat_tiles=None, metric=False):
+    """Render a single town's heatmap with quarter-mile (or 500 m) color bands and street overlay."""
     fig, ax = plt.subplots(figsize=(12, 12))
 
     # Flip for display
     town_grid_flipped = town_grid[::-1]
 
-    # Same quarter-mile bands as the statewide map, from coverage_bands.
-    rgb_grid = coverage_bands.rgb_grid(town_grid)
+    # Same bands as the statewide map, from coverage_bands.
+    bands = coverage_bands.METRIC_BANDS if metric else coverage_bands.BANDS
+    rgb_grid = coverage_bands.rgb_grid(town_grid, bands=bands)
 
     # Flip for display
     rgb_grid = rgb_grid[::-1]
@@ -283,7 +289,11 @@ def render_town_heatmap(town_grid, extent, town_geom, town_name, output_path, st
         squadrats.draw_squadrat_tiles(ax, squadrat_tiles, bbox=extent)
 
     # Create custom legend for distance bands
-    legend_elements = coverage_bands.legend_patches()
+    if metric:
+        legend_elements = coverage_bands.legend_patches(
+            bands=coverage_bands.METRIC_BANDS, walked=coverage_bands.METRIC_WALKED)
+    else:
+        legend_elements = coverage_bands.legend_patches()
     if squadrat_tiles:
         legend_elements.append(squadrats.legend_patch())
     # Place the color key in a single row along the top, above the plot,
@@ -295,7 +305,7 @@ def render_town_heatmap(town_grid, extent, town_geom, town_name, output_path, st
 
     ax.set_xlabel('Longitude')
     ax.set_ylabel('Latitude')
-    ax.set_title(f'{town_name} - Coverage Heatmap', pad=28)
+    ax.set_title(f'{town_name} - Coverage Heatmap' + (' (metres)' if metric else ''), pad=28)
 
     plt.tight_layout()
     plt.savefig(output_path, dpi=150, bbox_inches='tight')
@@ -323,6 +333,12 @@ def main():
         "--no-squadrats",
         action="store_true",
         help="Do not overlay earned squadrats (z14) tile outlines.",
+    )
+    parser.add_argument(
+        "--metric",
+        action="store_true",
+        help="Draw 500 m bands and write towns/<Town>_heatmap_metric.png "
+             "instead of towns/<Town>_heatmap.png.",
     )
     args = parser.parse_args()
 
@@ -354,7 +370,7 @@ def main():
         logger.info(f"{len(squadrat_tiles)} unwalked squadrat (z{squadrats.Z}) tiles in CT")
     logger.info("Building distance grid...")
     walked_coords = snap_coordinates(walked_raw)
-    distance_grid, full_extent, rows, cols = build_distance_grid(walked_coords, ct_boundary)
+    distance_grid, full_extent, rows, cols = build_distance_grid(walked_coords, ct_boundary, metric=args.metric)
     logger.info("Distance grid complete")
 
     # Create output directory
@@ -434,11 +450,12 @@ def main():
 
         # Generate filename and render
         filename = name.replace(' ', '_').replace('/', '_')
-        output_path = f"towns/{filename}_heatmap.png"
+        png_name = f"{filename}_heatmap{'_metric' if args.metric else ''}.png"
+        output_path = f"towns/{png_name}"
 
-        print(f"  [{town_count:3d}] {name:30s} -> {filename}_heatmap.png")
+        print(f"  [{town_count:3d}] {name:30s} -> {png_name}")
 
-        render_town_heatmap(town_grid, town_extent, geom, name, output_path, streets, squadrat_tiles)
+        render_town_heatmap(town_grid, town_extent, geom, name, output_path, streets, squadrat_tiles, metric=args.metric)
         rendered_count += 1
         logger.info(f"[{town_count:3d}] Completed {name}")
 
