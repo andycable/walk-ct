@@ -238,7 +238,7 @@ def load_roadless(path=ROADLESS_CSV, z=Z):
         return {(int(r["x"]), int(r["y"])) for r in rows if int(r["z"]) == z}
 
 
-def roadless_legend_patch(label="No road in the CT part"):
+def roadless_legend_patch(label="No road in CT"):
     """A legend handle matching the roadless outline style."""
     return Patch(facecolor='none', edgecolor=ROADLESS_COLOR, label=label)
 
