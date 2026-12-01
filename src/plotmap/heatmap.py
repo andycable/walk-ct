@@ -208,7 +208,7 @@ def load_walked_coordinates(snap=True):
     return combined
 
 
-def build_distance_grid(walked_coords, ct_boundary):
+def build_distance_grid(walked_coords, ct_boundary, metric=False):
     """
     Build a grid where each cell contains Euclidean distance to nearest walk.
     Uses 3:4 latitude:longitude ratio for square-ish cells.
@@ -245,7 +245,11 @@ def build_distance_grid(walked_coords, ct_boundary):
     sampling = [LAT_STEP * MILES_PER_DEGREE_LAT, LON_STEP * MILES_PER_DEGREE_LON]
     distance_grid = ndimage.distance_transform_edt(~walked_mask, sampling=sampling).astype(float)
 
-    print(f"Distance range: {distance_grid.min():.2f} to {distance_grid.max():.2f} miles")
+    if metric:
+        print(f"Distance range: {distance_grid.min() * coverage_bands.METERS_PER_MILE:.0f} "
+              f"to {distance_grid.max() * coverage_bands.METERS_PER_MILE:.0f} m")
+    else:
+        print(f"Distance range: {distance_grid.min():.2f} to {distance_grid.max():.2f} miles")
 
     # Mask to CT boundary
     # Create lat/lon coordinate arrays for each grid cell using appropriate steps
@@ -277,7 +281,7 @@ def grid_cells_to_miles(distance_miles):
     return distance_miles
 
 
-def find_towns_with_largest_holes(distance_grid, ct_bbox=CT_BBOX, min_hole_miles=1.0):
+def find_towns_with_largest_holes(distance_grid, ct_bbox=CT_BBOX, min_hole_miles=1.0, metric=False):
     """Find towns with largest maximum distances (biggest unwalked holes)."""
     if not Path("ct_towns.geojson").exists():
         print("Note: ct_towns.geojson not found. Skipping town analysis.")
@@ -331,14 +335,17 @@ def find_towns_with_largest_holes(distance_grid, ct_bbox=CT_BBOX, min_hole_miles
     print("\n" + "="*70)
     print("Top 125 Towns with Largest Unwalked Holes")
     print("="*70)
-    print(f"{'Town':30} | {'Max Distance (miles)':>20}")
+    print(f"{'Town':30} | {'Max Distance (m)' if metric else 'Max Distance (miles)':>20}")
     print("-"*70)
 
     top_125_towns = []
     hole_centers = []
     for i, (town, max_dist_cells, hole_lat, hole_lon) in enumerate(town_holes[:125], 1):
         max_dist_miles = grid_cells_to_miles(max_dist_cells)
-        print(f"{town:30} | {max_dist_miles:>20.2f}")
+        if metric:
+            print(f"{town:30} | {max_dist_miles * coverage_bands.METERS_PER_MILE:>20.0f}")
+        else:
+            print(f"{town:30} | {max_dist_miles:>20.2f}")
         if max_dist_miles > min_hole_miles:
             top_125_towns.append(town)
             hole_centers.append((hole_lat, hole_lon, max_dist_cells))
@@ -348,7 +355,7 @@ def find_towns_with_largest_holes(distance_grid, ct_bbox=CT_BBOX, min_hole_miles
     return top_125_towns, hole_centers
 
 
-def find_largest_unwalked_areas(distance_grid, ct_bbox=CT_BBOX):
+def find_largest_unwalked_areas(distance_grid, ct_bbox=CT_BBOX, metric=False):
     """Find the 10 largest contiguous unwalked areas.
 
     Uses orthogonal connectivity (4-neighbor: north, south, east, west).
@@ -413,13 +420,16 @@ def find_largest_unwalked_areas(distance_grid, ct_bbox=CT_BBOX):
         area['color'] = primary_palette[i % len(primary_palette)]
 
     print("\n" + "="*100)
-    print("Top 10 Largest Contiguous Unwalked Areas (distance > 0.0 mi)")
+    print(f"Top 10 Largest Contiguous Unwalked Areas (distance > {'0 m' if metric else '0.0 mi'})")
     print("="*100)
-    print(f"{'Rank':>5} | {'Cell Count':>12} | {'Area (sq mi)':>15} | {'Center Lat':>12} | {'Center Lon':>12}")
+    print(f"{'Rank':>5} | {'Cell Count':>12} | {'Area (sq km)' if metric else 'Area (sq mi)':>15} | {'Center Lat':>12} | {'Center Lon':>12}")
     print("-"*100)
 
+    # 1 sq mi is METERS_PER_MILE^2 square metres; divide by 1e6 for sq km
+    sq_km_per_sq_mile = coverage_bands.METERS_PER_MILE ** 2 / 1e6
     for rank, area in enumerate(top_10, 1):
-        print(f"{rank:>5} | {area['cell_count']:>12} | {area['area_sq_miles']:>15.2f} | "
+        shown = area['area_sq_miles'] * sq_km_per_sq_mile if metric else area['area_sq_miles']
+        print(f"{rank:>5} | {area['cell_count']:>12} | {shown:>15.2f} | "
               f"{area['center_lat']:>12.4f} | {area['center_lon']:>12.4f}")
 
     print("="*100)
@@ -428,8 +438,8 @@ def find_largest_unwalked_areas(distance_grid, ct_bbox=CT_BBOX):
     return top_10, labeled_grid
 
 
-def print_distance_summary(distance_grid):
-    """Print summary of number of grid cells at each Euclidean distance (in miles)."""
+def print_distance_summary(distance_grid, metric=False):
+    """Print summary of number of grid cells at each Euclidean distance (in miles, or metres)."""
     # Flatten and remove NaN values
     distances = distance_grid[~np.isnan(distance_grid)].flatten()
 
@@ -437,14 +447,17 @@ def print_distance_summary(distance_grid):
         print("No distance data to summarize")
         return
 
-    # Round to 0.01 mile precision for summary
-    distances_rounded = np.round(distances, 2)
+    # Round to 0.01 mile (or 10 m) precision for summary
+    if metric:
+        distances_rounded = np.round(distances * coverage_bands.METERS_PER_MILE, -1)
+    else:
+        distances_rounded = np.round(distances, 2)
     unique_distances, counts = np.unique(distances_rounded, return_counts=True)
 
     print("\n" + "="*65)
-    print("Euclidean Distance Summary (in miles)")
+    print(f"Euclidean Distance Summary (in {'metres' if metric else 'miles'})")
     print("="*65)
-    print(f"{'Distance (mi)':>15} | {'Cell Count':>15} | {'Cumulative %':>12}")
+    print(f"{'Distance (m)' if metric else 'Distance (mi)':>15} | {'Cell Count':>15} | {'Cumulative %':>12}")
     print("-"*65)
 
     total = len(distances)
@@ -453,7 +466,8 @@ def print_distance_summary(distance_grid):
     for dist, count in zip(unique_distances, counts):
         cumulative += count
         pct = (cumulative / total) * 100
-        print(f"{dist:>15.2f} | {count:>15} | {pct:>11.1f}%")
+        print(f"{dist:>15.0f} | {count:>15} | {pct:>11.1f}%" if metric
+              else f"{dist:>15.2f} | {count:>15} | {pct:>11.1f}%")
 
     print("-"*65)
     print(f"{'TOTAL':>15} | {total:>15}")
@@ -702,18 +716,19 @@ def main():
     # Build grid with distances
     walked_coords = snap_coordinates(walked_raw)
     print(f"Snapped to {len(walked_coords)} grid coordinates")
-    distance_grid, extent = build_distance_grid(walked_coords, ct_boundary)
+    distance_grid, extent = build_distance_grid(walked_coords, ct_boundary, metric=args.metric)
 
     # Print distance summary
-    print_distance_summary(distance_grid)
+    print_distance_summary(distance_grid, metric=args.metric)
 
     # Find largest contiguous unwalked areas
-    top_10_areas, labeled_grid = find_largest_unwalked_areas(distance_grid)
+    top_10_areas, labeled_grid = find_largest_unwalked_areas(distance_grid, metric=args.metric)
 
     # Find towns with largest holes
     top_towns, hole_centers = find_towns_with_largest_holes(
         distance_grid,
-        min_hole_miles=1500 / coverage_bands.METERS_PER_MILE if args.metric else 1.0)
+        min_hole_miles=1500 / coverage_bands.METERS_PER_MILE if args.metric else 1.0,
+        metric=args.metric)
 
     # Load town boundaries (optional)
     walked_lines, unwalked_lines = get_town_boundaries()
